@@ -1,0 +1,1263 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>小説用速読リーダー 単体HTML版</title>
+    <style>
+      :root {
+        --bg: #f3f2ee;
+        --panel: #ffffff;
+        --ink: #1d1d1f;
+        --sub: #6e6e73;
+        --line: #ddd9d0;
+        --accent: #c8401f;
+        --accent-ink: #ffffff;
+        --soft: #eceae3;
+        --field: #ffffff;
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #17181a;
+          --panel: #222326;
+          --ink: #f2f1ec;
+          --sub: #a3a3ab;
+          --line: #3a3b40;
+          --accent: #e0573a;
+          --soft: #2d2e33;
+          --field: #1b1c1f;
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "YuGothic", "Yu Gothic", "Meiryo", sans-serif;
+        font-size: 15px;
+        line-height: 1.6;
+        -webkit-text-size-adjust: 100%;
+      }
+      button, select, input, textarea { font: inherit; color: inherit; }
+      button, select, input:not([type="range"]):not([type="color"]), summary { min-height: 2.5rem; }
+      button {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 0.35rem 0.9rem;
+        cursor: pointer;
+      }
+      button:active { transform: translateY(1px); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+      button.ghost { background: transparent; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      input[type="text"], input[type="number"], select, textarea {
+        background: var(--field);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 0.4rem 0.6rem;
+      }
+      textarea { width: 100%; min-height: 11rem; line-height: 1.7; }
+      input[type="range"] { width: 100%; min-height: 2.25rem; accent-color: var(--accent); }
+      input[type="color"] { width: 3.4rem; height: 2.5rem; padding: 0.15rem; background: var(--field); border: 1px solid var(--line); border-radius: 9px; }
+      label { display: block; font-size: 0.82rem; color: var(--sub); margin-bottom: 0.25rem; }
+      .wrap { max-width: 880px; margin: 0 auto; padding: 0 14px 48px; }
+
+      /* tab bar */
+      .tabbar { display: flex; align-items: center; gap: 6px; padding: 12px 0 10px; flex-wrap: wrap; }
+      .tabs { display: flex; gap: 4px; flex-wrap: wrap; flex: 1 1 auto; }
+      .tabs button { border-radius: 999px; padding: 0.3rem 0.95rem; background: transparent; border-color: transparent; color: var(--sub); font-weight: 600; }
+      .tabs button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+      .save-html { font-size: 0.85rem; white-space: nowrap; }
+
+      .panel { display: none; }
+      .panel.on { display: block; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+      .card h2 { font-size: 1.02rem; margin: 0 0 10px; }
+      .note { font-size: 0.85rem; color: var(--sub); }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+      .row > * { flex: 0 1 auto; }
+      .grow { flex: 1 1 160px; }
+
+      /* reader */
+      .book-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 2px 0 10px; }
+      .book-head .title { font-size: 1.15rem; font-weight: 700; }
+      .book-head .author { color: var(--sub); font-size: 0.9rem; }
+      .book-head .meta { margin-left: auto; color: var(--sub); font-size: 0.85rem; }
+      .stage {
+        position: relative;
+        background: var(--rbg, #fff);
+        color: var(--rfg, #1d1d1f);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        min-height: 248px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .stage .guide {
+        position: absolute; left: 50%; top: 14px; bottom: 40px;
+        width: 1px; background: var(--rfocus, #c8401f); opacity: 0.22;
+      }
+      .stage .dot {
+        position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+        width: 9px; height: 9px; border-radius: 50%;
+        background: var(--rfocus, #c8401f);
+      }
+      .wordrow {
+        flex: 1; display: flex; align-items: center; justify-content: center;
+        font-family: var(--rfont, serif);
+        font-size: var(--rsize, 42px);
+        font-weight: var(--rweight, 400);
+        line-height: 1.25; padding: 0 10px;
+        user-select: none;
+      }
+      .wordrow .pre { flex: 1 1 0; text-align: right; white-space: nowrap; }
+      .wordrow .pivot { color: var(--rfocus, #c8401f); white-space: nowrap; }
+      .wordrow .post { flex: 1 1 0; text-align: left; white-space: nowrap; }
+      @media (max-width: 560px) { .wordrow { font-size: calc(var(--rsize, 42px) * 0.68); } }
+      .stage .stage-foot {
+        display: flex; justify-content: space-between; gap: 8px;
+        padding: 6px 14px 10px; font-size: 0.8rem; opacity: 0.75;
+      }
+      .progress-track { height: 5px; background: var(--soft); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+      .progress-fill { height: 100%; background: var(--accent); width: 0%; transition: width 0.15s linear; }
+      .transport { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+      .transport .play { min-width: 7.5rem; font-weight: 700; }
+      .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
+      .seg button { border: 0; border-radius: 0; background: var(--panel); }
+      .seg button.on { background: var(--ink); color: var(--bg); }
+      .ctl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 22px; margin-top: 12px; }
+      @media (max-width: 560px) { .ctl-grid { grid-template-columns: 1fr; } }
+      .ctl-grid .val { font-variant-numeric: tabular-nums; color: var(--ink); font-size: 0.9rem; }
+
+      /* text mode */
+      .textview {
+        background: var(--rbg, #fff); color: var(--rfg, #1d1d1f);
+        border: 1px solid var(--line); border-radius: 16px;
+        padding: 22px 20px; max-height: 62vh; overflow-y: auto;
+        font-family: var(--rfont, serif);
+        font-size: calc(var(--rsize, 42px) * 0.46);
+        font-weight: var(--rweight, 400);
+        line-height: 2.0;
+      }
+      .textview p { margin: 0 0 1em; }
+      .textview .ph { cursor: pointer; border-radius: 3px; padding: 1px 0; }
+      .textview .ph:hover { background: rgba(128,128,128,0.18); }
+      .textview .ph.cur { background: var(--rfocus, #c8401f); color: var(--rbg, #fff); }
+
+      /* shelf */
+      .book-item { display: flex; gap: 10px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      .book-item:last-child { border-bottom: 0; }
+      .book-item .info { flex: 1 1 220px; min-width: 0; }
+      .book-item .t { font-weight: 700; }
+      .book-item .m { color: var(--sub); font-size: 0.83rem; }
+      .badge { display: inline-block; font-size: 0.72rem; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; color: var(--sub); margin-left: 6px; vertical-align: 2px; }
+      .badge.now { color: var(--accent); border-color: var(--accent); }
+
+      /* style panel */
+      .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+      .themes button { padding: 8px 6px; font-size: 0.85rem; border-radius: 10px; }
+      .themes button .sw { display: block; height: 26px; border-radius: 6px; margin-bottom: 5px; border: 1px solid rgba(128,128,128,0.35); position: relative; overflow: hidden; }
+      .themes button .sw i { position: absolute; left: 50%; top: 0; bottom: 0; width: 34%; transform: translateX(-50%); }
+      .color-row { display: flex; gap: 16px; flex-wrap: wrap; }
+      .color-row .citem { display: flex; align-items: center; gap: 8px; }
+      .color-row .citem label { margin: 0; }
+
+      /* video panel */
+      .phrase-preview {
+        display: block; width: 100%; text-align: left;
+        background: var(--soft); border: 1px dashed var(--line); border-radius: 9px;
+        padding: 0.45rem 0.7rem; min-height: 2.5rem;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        font-size: 0.95rem;
+      }
+      .phrase-preview .n { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; margin-right: 8px; }
+      .num-editor { display: none; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+      .num-editor.open { display: flex; }
+      .num-editor input { width: 8rem; }
+      .range-block { margin-bottom: 16px; }
+      .range-head { display: flex; justify-content: space-between; align-items: baseline; }
+      .range-head .lab { font-weight: 700; font-size: 0.92rem; }
+      .range-head .hint { color: var(--sub); font-size: 0.78rem; }
+      .switch-row { display: flex; gap: 18px; flex-wrap: wrap; }
+      .switch-row label { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 0.95rem; margin: 0; min-height: 2.5rem; cursor: pointer; }
+      .switch-row input[type="checkbox"] { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
+      #exportCanvas { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--line); display: none; margin-top: 12px; }
+      .export-status { font-size: 0.9rem; margin-top: 10px; white-space: pre-line; }
+      .footer-note { margin-top: 26px; font-size: 0.82rem; color: var(--sub); }
+      .hidden { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="tabbar">
+        <nav class="tabs" aria-label="画面切り替え">
+          <button type="button" data-tab="read" class="on">読む</button>
+          <button type="button" data-tab="shelf">本棚</button>
+          <button type="button" data-tab="import">取り込み</button>
+          <button type="button" data-tab="style">表示</button>
+          <button type="button" data-tab="video">動画</button>
+        </nav>
+        <button type="button" class="save-html" id="saveHtmlBtn" title="このページ全体を1つのHTMLファイルとして保存します">HTMLを保存</button>
+      </div>
+
+      <!-- 読む -->
+      <section class="panel on" id="panel-read">
+        <div class="book-head">
+          <span class="title" id="curTitle">—</span>
+          <span class="author" id="curAuthor"></span>
+          <span class="meta" id="curMeta"></span>
+        </div>
+
+        <div class="stage" id="stage">
+          <div class="guide"></div>
+          <div class="dot"></div>
+          <div class="wordrow"><span class="pre" id="wPre"></span><span class="pivot" id="wPivot"></span><span class="post" id="wPost"></span></div>
+          <div class="stage-foot"><span id="stagePos"></span><span id="stageCount"></span></div>
+        </div>
+
+        <div class="textview hidden" id="textView"></div>
+
+        <div class="progress-track"><div class="progress-fill" id="readProgress"></div></div>
+
+        <div class="transport">
+          <button type="button" class="primary play" id="playBtn">▶ 再生</button>
+          <button type="button" id="backBtn" title="前の文節へ">◀ 前へ</button>
+          <button type="button" id="fwdBtn" title="次の文節へ">次へ ▶</button>
+          <button type="button" id="restartBtn">最初から</button>
+          <span style="flex:1"></span>
+          <span class="seg" role="group" aria-label="表示モード">
+            <button type="button" id="modeRsvp" class="on">速読</button>
+            <button type="button" id="modeText">本文</button>
+          </span>
+        </div>
+
+        <div class="ctl-grid">
+          <div>
+            <label for="speedRange">速さ <span class="val" id="speedVal"></span></label>
+            <input type="range" id="speedRange" min="200" max="2400" step="50" />
+          </div>
+          <div>
+            <label for="posRange">位置 <span class="val" id="posVal"></span></label>
+            <input type="range" id="posRange" min="0" max="0" step="1" />
+          </div>
+        </div>
+        <p class="note">キー操作: スペース=再生／停止、←→=前後の文節。本文モードでは文節をタップすると、その位置から読めます。読書位置は自動で保存されます。</p>
+      </section>
+
+      <!-- 本棚 -->
+      <section class="panel" id="panel-shelf">
+        <div class="card">
+          <h2>本棚</h2>
+          <div id="shelfList"></div>
+          <p class="note" id="shelfEmpty" style="display:none">本棚は空です。「取り込み」から貼り付け／ファイルで追加してください。</p>
+        </div>
+        <p class="note">本棚・読書位置・表示設定は、このブラウザの中（localStorage）に保存されます。別の端末・ブラウザでは共有されません。HTMLファイルを人に渡しても本棚の内容は付いていきません。</p>
+      </section>
+
+      <!-- 取り込み -->
+      <section class="panel" id="panel-import">
+        <div class="card">
+          <h2>貼り付けで取り込む</h2>
+          <div class="row">
+            <div class="grow"><label for="impTitle">タイトル</label><input type="text" id="impTitle" style="width:100%" placeholder="（空なら本文の先頭行から自動で付けます）" /></div>
+            <div class="grow"><label for="impAuthor">著者（任意）</label><input type="text" id="impAuthor" style="width:100%" /></div>
+          </div>
+          <div style="margin-top:10px">
+            <label for="impText">本文</label>
+            <textarea id="impText" placeholder="ここに本文を貼り付けてください"></textarea>
+          </div>
+          <div class="switch-row">
+            <label><input type="checkbox" id="impClean" checked /> 青空文庫・pixivの記法（ルビ・注記）を整形する</label>
+          </div>
+          <div class="row" style="margin-top:6px">
+            <button type="button" class="primary" id="impAddBtn">本棚に追加して開く</button>
+            <span class="note" id="impMsg"></span>
+          </div>
+        </div>
+        <div class="card">
+          <h2>テキストファイルから取り込む</h2>
+          <div class="row">
+            <input type="file" id="fileInput" accept=".txt,text/plain" />
+          </div>
+          <p class="note">UTF-8／Shift_JIS の .txt に対応します。青空文庫で配布されているテキストファイル（.txt）もそのまま読み込めます（ルビ・注記・底本情報は自動で除去されます）。</p>
+        </div>
+        <div class="card">
+          <h2>単体HTML版でできないこと</h2>
+          <p class="note" style="margin:0">この単体HTML版では、ブラウザの制限（CORS）のため<strong>青空文庫の検索・自動取り込み</strong>と<strong>Web小説のURL自動取り込み</strong>は使えません。代わりに、青空文庫のテキストファイルをダウンロードして上の「テキストファイルから取り込む」で読み込むか、本文をコピーして貼り付けてください。</p>
+        </div>
+      </section>
+
+      <!-- 表示 -->
+      <section class="panel" id="panel-style">
+        <div class="card">
+          <h2>テーマ</h2>
+          <div class="themes" id="themeGrid"></div>
+        </div>
+        <div class="card">
+          <h2>フォントと色</h2>
+          <div class="row">
+            <div class="grow">
+              <label for="fontSel">フォント</label>
+              <select id="fontSel" style="width:100%">
+                <option value="mincho">明朝</option>
+                <option value="gothic">ゴシック</option>
+                <option value="round">丸ゴシック</option>
+                <option value="mono">等幅</option>
+              </select>
+            </div>
+            <div class="grow">
+              <label for="weightSel">太さ</label>
+              <select id="weightSel" style="width:100%">
+                <option value="300">細い（300）</option>
+                <option value="400">標準（400）</option>
+                <option value="600">太い（600）</option>
+                <option value="800">特太（800）</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-top:10px">
+            <label for="sizeRange">文字サイズ <span class="val" id="sizeVal" style="color:var(--ink)"></span></label>
+            <input type="range" id="sizeRange" min="22" max="76" step="1" />
+          </div>
+          <div class="color-row" style="margin-top:8px">
+            <div class="citem"><input type="color" id="colBg" /><label for="colBg">背景色</label></div>
+            <div class="citem"><input type="color" id="colFg" /><label for="colFg">文字色</label></div>
+            <div class="citem"><input type="color" id="colFocus" /><label for="colFocus">焦点色</label></div>
+          </div>
+          <p class="note">色を変えるとテーマは「カスタム」になります。設定は自動で保存されます。</p>
+        </div>
+      </section>
+
+      <!-- 動画 -->
+      <section class="panel" id="panel-video">
+        <div class="card">
+          <h2>動画出力</h2>
+          <div class="row">
+            <div>
+              <label for="fmtSel">形式</label>
+              <select id="fmtSel">
+                <option value="mp4">MP4</option>
+                <option value="webm">WebM</option>
+                <option value="gif">アニメGIF</option>
+              </select>
+            </div>
+            <div>
+              <label for="aspectSel">画面比</label>
+              <select id="aspectSel">
+                <option value="16:9">16:9（横）</option>
+                <option value="9:16">9:16（縦）</option>
+                <option value="1:1">1:1（正方形）</option>
+                <option value="4:3">4:3</option>
+              </select>
+            </div>
+            <div>
+              <label for="resSel">解像度</label>
+              <select id="resSel"></select>
+            </div>
+          </div>
+          <div class="switch-row" style="margin-top:6px">
+            <label><input type="checkbox" id="optTitle" checked /> タイトルを表示</label>
+            <label><input type="checkbox" id="optProgress" checked /> 進捗バーを表示</label>
+          </div>
+          <p class="note" id="fmtNote"></p>
+        </div>
+
+        <div class="card">
+          <h2>書き出し範囲</h2>
+          <div class="range-block">
+            <div class="range-head"><span class="lab">開始文節</span><span class="hint">プレビューをタップすると番号で直接指定できます</span></div>
+            <button type="button" class="phrase-preview" id="startPreview"></button>
+            <div class="num-editor" id="startEditor">
+              <input type="number" id="startNum" min="1" step="1" />
+              <button type="button" class="primary" id="startNumOk">決定</button>
+              <button type="button" id="startNumCancel">キャンセル</button>
+            </div>
+            <input type="range" id="startRange" min="1" step="1" />
+          </div>
+          <div class="range-block">
+            <div class="range-head"><span class="lab">終了文節</span><span class="hint">プレビューをタップすると番号で直接指定できます</span></div>
+            <button type="button" class="phrase-preview" id="endPreview"></button>
+            <div class="num-editor" id="endEditor">
+              <input type="number" id="endNum" min="1" step="1" />
+              <button type="button" class="primary" id="endNumOk">決定</button>
+              <button type="button" id="endNumCancel">キャンセル</button>
+            </div>
+            <input type="range" id="endRange" min="1" step="1" />
+          </div>
+          <p class="note" id="rangeInfo"></p>
+          <div class="row">
+            <button type="button" class="primary" id="exportBtn">書き出す</button>
+            <button type="button" id="exportCancel" class="hidden">中止</button>
+            <a id="exportLink" class="hidden" style="align-self:center"></a>
+          </div>
+          <canvas id="exportCanvas" width="640" height="360"></canvas>
+          <p class="export-status" id="exportStatus"></p>
+          <p class="note">書き出しは再生と同じ速さ（現在の「速さ」設定）で進みます。動画・GIFは実時間ぶんかかります。公開する場合は、本文の権利（著作権）が問題ない素材だけにしてください。</p>
+        </div>
+      </section>
+
+      <p class="footer-note">単体HTML版：このファイル1つで動作します（外部フォント・外部ライブラリ不使用）。本棚と設定はこのブラウザ内にのみ保存されます。</p>
+    </div>
+
+    <script>
+      'use strict';
+      /* ============ サンプル：日本国憲法 前文（法令本文・著作権対象外） ============ */
+      var SAMPLE_TITLE = '日本国憲法 前文';
+      var SAMPLE_AUTHOR = '日本国';
+      var SAMPLE_TEXT = [
+        '日本国民は、正当に選挙された国会における代表者を通じて行動し、われらとわれらの子孫のために、諸国民との協和による成果と、わが国全土にわたつて自由のもたらす恵沢を確保し、政府の行為によつて再び戦争の惨禍が起ることのないやうにすることを決意し、ここに主権が国民に存することを宣言し、この憲法を確定する。そもそも国政は、国民の厳粛な信託によるものであつて、その権威は国民に由来し、その権力は国民の代表者がこれを行使し、その福利は国民がこれを享受する。これは人類普遍の原理であり、この憲法は、かかる原理に基くものである。われらは、これに反する一切の憲法、法令及び詔勅を排除する。',
+        '日本国民は、恒久の平和を念願し、人間相互の関係を支配する崇高な理想を深く自覚するのであつて、平和を愛する諸国民の公正と信義に信頼して、われらの安全と生存を保持しようと決意した。われらは、平和を維持し、専制と隷従、圧迫と偏狭を地上から永遠に除去しようと努めてゐる国際社会において、名誉ある地位を占めたいと思ふ。われらは、全世界の国民が、ひとしく恐怖と欠乏から免かれ、平和のうちに生存する権利を有することを確認する。',
+        'われらは、いづれの国家も、自国のことのみに専念して他国を無視してはならないのであつて、政治道徳の法則は、普遍的なものであり、この法則に従ふことは、自国の主権を維持し、他国と対等関係に立たうとする各国の責務であると信ずる。',
+        '日本国民は、国家の名誉にかけ、全力をあげてこの崇高な理想と目的を達成することを誓ふ。'
+      ].join('\n');
+
+      /* ============ 保存（localStorage） ============ */
+      var LS_BOOKS = 'sokudoku-single:books:v1';
+      var LS_SETTINGS = 'sokudoku-single:settings:v1';
+      var LS_CURRENT = 'sokudoku-single:current:v1';
+      function lsGet(key, fallback) {
+        try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+      }
+      function lsSet(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* 保存できない環境では無視 */ }
+      }
+
+      var FONTS = {
+        mincho: '"Hiragino Mincho ProN","Hiragino Mincho Pro","YuMincho","Yu Mincho","MS Mincho",serif',
+        gothic: '"Hiragino Kaku Gothic ProN","Hiragino Sans","YuGothic","Yu Gothic","Meiryo","Noto Sans JP",sans-serif',
+        round: '"Hiragino Maru Gothic ProN","HGMaruGothicMPRO","Yu Gothic UI","Meiryo",sans-serif',
+        mono: '"Osaka-Mono","MS Gothic","Menlo","Courier New",monospace'
+      };
+      var THEMES = [
+        { name: '標準', bg: '#ffffff', fg: '#1d1d1f', focus: '#c8401f' },
+        { name: '紙', bg: '#f7f1e1', fg: '#2e2a22', focus: '#b3541e' },
+        { name: '墨', bg: '#16181d', fg: '#e9e7e1', focus: '#ff6b57' },
+        { name: '夜空', bg: '#0f1c2e', fg: '#dbe7f3', focus: '#ffb454' },
+        { name: '森', bg: '#12291e', fg: '#dcefe2', focus: '#ffd166' },
+        { name: '桜', bg: '#fdf0f2', fg: '#3a2b2e', focus: '#d6336c' },
+        { name: '海', bg: '#eef6f8', fg: '#17323c', focus: '#e4572e' },
+        { name: '黄昏', bg: '#2b2118', fg: '#f3e3cf', focus: '#ff8c42' }
+      ];
+
+      var settings = Object.assign(
+        { font: 'mincho', size: 42, weight: 400, bg: '#ffffff', fg: '#1d1d1f', focus: '#c8401f', cpm: 700, theme: '標準' },
+        lsGet(LS_SETTINGS, {})
+      );
+      function saveSettings() { lsSet(LS_SETTINGS, settings); }
+
+      var books = lsGet(LS_BOOKS, null);
+      if (!books || !books.length) {
+        books = [{ id: 'sample-constitution', title: SAMPLE_TITLE, author: SAMPLE_AUTHOR, text: SAMPLE_TEXT, pos: 0, sample: true }];
+        lsSet(LS_BOOKS, books);
+      }
+      var currentId = lsGet(LS_CURRENT, books[0].id);
+      if (!books.some(function (b) { return b.id === currentId; })) currentId = books[0].id;
+      function saveBooks() { lsSet(LS_BOOKS, books); }
+      function currentBook() { return books.find(function (b) { return b.id === currentId; }) || books[0]; }
+
+      /* ============ 文節分割 ============ */
+      var PARTICLES = 'はがをにへとでのやかもからまでよりだけしかばね';
+      function splitBunsetsu(text) {
+        var phrases = [];
+        var paras = String(text).replace(/\r\n?/g, '\n').split('\n');
+        paras.forEach(function (raw) {
+          var p = raw.trim();
+          if (!p) return;
+          var cur = '', marked = false;
+          function push() {
+            if (cur) { phrases.push({ t: cur, para: !marked }); marked = true; cur = ''; }
+          }
+          for (var i = 0; i < p.length; i++) {
+            var ch = p[i], next = p[i + 1];
+            cur += ch;
+            if ('。．！？!?'.indexOf(ch) >= 0) { push(); continue; }
+            if (ch === '、' || ch === '，') { if (cur.length >= 2) push(); continue; }
+            if ('」』）】〉》”’'.indexOf(ch) >= 0) continue;
+            if (PARTICLES.indexOf(ch) >= 0 && next && '、。，．'.indexOf(next) < 0 && cur.length >= 2) { push(); continue; }
+            if (cur.length >= 16) push();
+          }
+          push();
+        });
+        return phrases;
+      }
+      function phraseDur(ph, cpm, isBeforeParaBreak) {
+        var base = ph.t.length / cpm * 60000;
+        var mult = 1;
+        if (/[。．！？!?]$/.test(ph.t)) mult = 2.0;
+        else if (/[、，]$/.test(ph.t)) mult = 1.5;
+        var d = base * mult;
+        if (isBeforeParaBreak) d += 260;
+        return Math.max(90, d);
+      }
+
+      /* ============ リーダー ============ */
+      var phrases = [];
+      var pos = 0;
+      var playing = false;
+      var playTimer = null;
+      var textMode = false;
+
+      var $ = function (id) { return document.getElementById(id); };
+      var stageEl = $('stage'), textViewEl = $('textView');
+
+      function pivotIndex(s) {
+        var n = s.length;
+        if (n <= 1) return 0;
+        if (n <= 3) return 1;
+        if (n <= 6) return 2;
+        if (n <= 10) return 3;
+        return Math.min(5, Math.floor(n * 0.34));
+      }
+      function renderPhrase() {
+        var ph = phrases[pos];
+        if (!ph) { $('wPre').textContent = ''; $('wPivot').textContent = ''; $('wPost').textContent = ''; return; }
+        var pi = pivotIndex(ph.t);
+        $('wPre').textContent = ph.t.slice(0, pi);
+        $('wPivot').textContent = ph.t.charAt(pi);
+        $('wPost').textContent = ph.t.slice(pi + 1);
+        $('stagePos').textContent = (pos + 1) + ' / ' + phrases.length + ' 文節';
+        var book = currentBook();
+        var chars = book ? book.text.replace(/\s/g, '').length : 0;
+        $('stageCount').textContent = '全' + chars.toLocaleString() + '字';
+        $('readProgress').style.width = phrases.length ? ((pos + 1) / phrases.length * 100) + '%' : '0%';
+        $('posRange').value = pos;
+        $('posVal').textContent = (pos + 1) + ' / ' + phrases.length;
+        if (textMode) highlightTextPhrase();
+      }
+      function savePos() {
+        var b = currentBook();
+        if (b) { b.pos = pos; saveBooks(); }
+      }
+      function stopPlay() {
+        playing = false;
+        if (playTimer) { clearTimeout(playTimer); playTimer = null; }
+        $('playBtn').textContent = '▶ 再生';
+        savePos();
+      }
+      function step() {
+        if (!playing) return;
+        if (pos >= phrases.length - 1) { stopPlay(); return; }
+        var cur = phrases[pos];
+        var nextIsPara = phrases[pos + 1] && phrases[pos + 1].para;
+        var d = phraseDur(cur, settings.cpm, nextIsPara);
+        playTimer = setTimeout(function () {
+          pos++;
+          renderPhrase();
+          if (pos % 10 === 0) savePos();
+          step();
+        }, d);
+      }
+      function startPlay() {
+        if (!phrases.length) return;
+        if (pos >= phrases.length - 1) pos = 0;
+        playing = true;
+        $('playBtn').textContent = '⏸ 一時停止';
+        renderPhrase();
+        step();
+      }
+      $('playBtn').addEventListener('click', function () { playing ? stopPlay() : startPlay(); });
+      $('backBtn').addEventListener('click', function () { stopPlay(); if (pos > 0) pos--; renderPhrase(); savePos(); });
+      $('fwdBtn').addEventListener('click', function () { stopPlay(); if (pos < phrases.length - 1) pos++; renderPhrase(); savePos(); });
+      $('restartBtn').addEventListener('click', function () { stopPlay(); pos = 0; renderPhrase(); savePos(); });
+      $('speedRange').addEventListener('input', function () {
+        settings.cpm = parseInt(this.value, 10);
+        $('speedVal').textContent = settings.cpm + ' 字/分';
+        saveSettings();
+        updateRangeInfo();
+      });
+      $('posRange').addEventListener('input', function () {
+        stopPlay();
+        pos = parseInt(this.value, 10) || 0;
+        renderPhrase();
+        savePos();
+      });
+      document.addEventListener('keydown', function (e) {
+        if (!$('panel-read').classList.contains('on')) return;
+        var tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (e.code === 'Space') { e.preventDefault(); playing ? stopPlay() : startPlay(); }
+        else if (e.key === 'ArrowRight') { stopPlay(); if (pos < phrases.length - 1) pos++; renderPhrase(); savePos(); }
+        else if (e.key === 'ArrowLeft') { stopPlay(); if (pos > 0) pos--; renderPhrase(); savePos(); }
+      });
+      document.addEventListener('visibilitychange', function () { if (document.hidden) savePos(); });
+
+      /* 本文モード */
+      function buildTextView() {
+        textViewEl.innerHTML = '';
+        var p = null;
+        phrases.forEach(function (ph, i) {
+          if (ph.para || !p) { p = document.createElement('p'); textViewEl.appendChild(p); }
+          var s = document.createElement('span');
+          s.className = 'ph';
+          s.textContent = ph.t;
+          s.setAttribute('data-i', i);
+          s.addEventListener('click', function () {
+            stopPlay();
+            pos = i;
+            renderPhrase();
+            savePos();
+            setMode(false);
+          });
+          p.appendChild(s);
+        });
+        highlightTextPhrase();
+      }
+      function highlightTextPhrase() {
+        var prev = textViewEl.querySelector('.ph.cur');
+        if (prev) prev.classList.remove('cur');
+        var el = textViewEl.querySelector('.ph[data-i="' + pos + '"]');
+        if (el) el.classList.add('cur');
+      }
+      function setMode(toText) {
+        textMode = toText;
+        if (toText) stopPlay();
+        stageEl.classList.toggle('hidden', toText);
+        textViewEl.classList.toggle('hidden', !toText);
+        $('modeRsvp').classList.toggle('on', !toText);
+        $('modeText').classList.toggle('on', toText);
+        if (toText) { buildTextView(); }
+      }
+      $('modeRsvp').addEventListener('click', function () { setMode(false); });
+      $('modeText').addEventListener('click', function () { setMode(true); });
+
+      function loadBook(id) {
+        stopPlay();
+        currentId = id;
+        lsSet(LS_CURRENT, id);
+        var b = currentBook();
+        phrases = splitBunsetsu(b.text);
+        pos = Math.min(b.pos || 0, Math.max(0, phrases.length - 1));
+        $('curTitle').textContent = b.title;
+        $('curAuthor').textContent = b.author ? '著者：' + b.author : '';
+        $('curMeta').textContent = phrases.length + ' 文節';
+        $('posRange').max = Math.max(0, phrases.length - 1);
+        renderPhrase();
+        if (textMode) buildTextView();
+        resetRangeControls();
+        renderShelf();
+      }
+
+      /* ============ 本棚 ============ */
+      function renderShelf() {
+        var list = $('shelfList');
+        list.innerHTML = '';
+        $('shelfEmpty').style.display = books.length ? 'none' : '';
+        books.forEach(function (b) {
+          var ph = splitBunsetsu(b.text);
+          var pct = ph.length ? Math.round(((b.pos || 0) + 1) / ph.length * 100) : 0;
+          var item = document.createElement('div');
+          item.className = 'book-item';
+          var info = document.createElement('div');
+          info.className = 'info';
+          var t = document.createElement('div');
+          t.className = 't';
+          t.textContent = b.title;
+          if (b.sample) { var bd = document.createElement('span'); bd.className = 'badge'; bd.textContent = 'サンプル'; t.appendChild(bd); }
+          if (b.id === currentId) { var bd2 = document.createElement('span'); bd2.className = 'badge now'; bd2.textContent = '読書中'; t.appendChild(bd2); }
+          var m = document.createElement('div');
+          m.className = 'm';
+          m.textContent = (b.author ? b.author + ' ・ ' : '') + b.text.replace(/\s/g, '').length.toLocaleString() + '字 ・ ' + ph.length + '文節 ・ ' + pct + '% 読了位置';
+          info.appendChild(t); info.appendChild(m);
+          var openBtn = document.createElement('button');
+          openBtn.type = 'button';
+          openBtn.textContent = '開く';
+          openBtn.addEventListener('click', function () { loadBook(b.id); switchTab('read'); });
+          var delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', function () {
+            books = books.filter(function (x) { return x.id !== b.id; });
+            if (!books.length) {
+              books = [{ id: 'sample-constitution', title: SAMPLE_TITLE, author: SAMPLE_AUTHOR, text: SAMPLE_TEXT, pos: 0, sample: true }];
+            }
+            saveBooks();
+            if (currentId === b.id) loadBook(books[0].id); else renderShelf();
+          });
+          item.appendChild(info); item.appendChild(openBtn); item.appendChild(delBtn);
+          list.appendChild(item);
+        });
+      }
+
+      /* ============ 取り込み ============ */
+      function cleanText(t) {
+        t = String(t).replace(/\r\n?/g, '\n');
+        // 青空文庫：区切り線で囲まれた本文だけを残す（ヘッダ・記号説明・底本情報を除去）
+        var parts = t.split(/^-{5,}\s*$/m);
+        if (parts.length >= 4) t = parts[2];
+        // 青空文庫：底本情報以降を除去（区切り線方式でない場合）
+        var cut = t.search(/底本：/);
+        if (cut > 0) t = t.slice(0, cut);
+        // ルビ・注記
+        t = t.replace(/［＃[^］]*］/g, '');
+        t = t.replace(/《[^》]*》/g, '');
+        t = t.replace(/｜/g, '');
+        // pixiv：[[rb:漢字 > かんじ]] → 漢字、[chapter:..] → 見出し行、その他タグ除去
+        t = t.replace(/\[\[rb:([^\]>]+)(?:\s*>\s*[^\]]+)?\]\]/g, '$1');
+        t = t.replace(/\[chapter:([^\]]+)\]/g, '\n$1\n');
+        t = t.replace(/\[newpage\]/g, '\n');
+        t = t.replace(/\[[a-z]+:[^\]]*\]/gi, '');
+        return t.replace(/\n{3,}/g, '\n\n').trim();
+      }
+      function addBook(title, author, text) {
+        var id = 'b' + Date.now().toString(36) + Math.floor(Math.random() * 1e4);
+        books.unshift({ id: id, title: title, author: author, text: text, pos: 0 });
+        saveBooks();
+        loadBook(id);
+      }
+      $('impAddBtn').addEventListener('click', function () {
+        var raw = $('impText').value;
+        if (!raw.trim()) { $('impMsg').textContent = '本文が空です。'; return; }
+        var text = $('impClean').checked ? cleanText(raw) : raw.trim();
+        if (!text) { $('impMsg').textContent = '整形の結果、本文が空になりました。'; return; }
+        var title = $('impTitle').value.trim();
+        if (!title) {
+          var firstLine = text.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0] || '無題';
+          title = firstLine.slice(0, 40);
+        }
+        addBook(title, $('impAuthor').value.trim(), text);
+        $('impText').value = ''; $('impTitle').value = ''; $('impAuthor').value = '';
+        $('impMsg').textContent = '追加しました。';
+        switchTab('read');
+      });
+      $('fileInput').addEventListener('change', function () {
+        var file = this.files && this.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          var buf = reader.result;
+          var t = new TextDecoder('utf-8').decode(buf);
+          var bad = (t.match(/�/g) || []).length;
+          if (bad > 3) t = new TextDecoder('shift_jis').decode(buf);
+          var text = cleanText(t);
+          if (!text) return;
+          var title = file.name.replace(/\.txt$/i, '');
+          var firstLine = text.split('\n').map(function (s) { return s.trim(); }).filter(Boolean)[0];
+          if (firstLine && firstLine.length <= 40) title = firstLine;
+          var author = '';
+          var lines = text.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+          if (lines.length > 1 && lines[1].length <= 20 && firstLine && firstLine.length <= 40) author = lines[1];
+          addBook(title, author, text);
+          switchTab('read');
+        };
+        reader.readAsArrayBuffer(file);
+        this.value = '';
+      });
+
+      /* ============ 表示設定 ============ */
+      function applySettings() {
+        var root = document.documentElement.style;
+        root.setProperty('--rbg', settings.bg);
+        root.setProperty('--rfg', settings.fg);
+        root.setProperty('--rfocus', settings.focus);
+        root.setProperty('--rfont', FONTS[settings.font] || FONTS.mincho);
+        root.setProperty('--rsize', settings.size + 'px');
+        root.setProperty('--rweight', settings.weight);
+        $('fontSel').value = settings.font;
+        $('weightSel').value = String(settings.weight);
+        $('sizeRange').value = settings.size;
+        $('sizeVal').textContent = settings.size + 'px';
+        $('colBg').value = settings.bg;
+        $('colFg').value = settings.fg;
+        $('colFocus').value = settings.focus;
+        $('speedRange').value = settings.cpm;
+        $('speedVal').textContent = settings.cpm + ' 字/分';
+        Array.prototype.forEach.call($('themeGrid').children, function (btn) {
+          btn.style.outline = btn.getAttribute('data-theme') === settings.theme ? '2px solid var(--accent)' : '';
+        });
+      }
+      THEMES.forEach(function (th) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.setAttribute('data-theme', th.name);
+        var sw = document.createElement('span');
+        sw.className = 'sw';
+        sw.style.background = th.bg;
+        var bar = document.createElement('i');
+        bar.style.background = th.focus;
+        sw.appendChild(bar);
+        btn.appendChild(sw);
+        btn.appendChild(document.createTextNode(th.name));
+        btn.addEventListener('click', function () {
+          settings.bg = th.bg; settings.fg = th.fg; settings.focus = th.focus; settings.theme = th.name;
+          saveSettings(); applySettings();
+        });
+        $('themeGrid').appendChild(btn);
+      });
+      $('fontSel').addEventListener('change', function () { settings.font = this.value; saveSettings(); applySettings(); });
+      $('weightSel').addEventListener('change', function () { settings.weight = parseInt(this.value, 10); saveSettings(); applySettings(); });
+      $('sizeRange').addEventListener('input', function () { settings.size = parseInt(this.value, 10); saveSettings(); applySettings(); });
+      function colorHandler(key) {
+        return function () { settings[key] = this.value; settings.theme = 'カスタム'; saveSettings(); applySettings(); };
+      }
+      $('colBg').addEventListener('input', colorHandler('bg'));
+      $('colFg').addEventListener('input', colorHandler('fg'));
+      $('colFocus').addEventListener('input', colorHandler('focus'));
+
+      /* ============ タブ ============ */
+      function switchTab(name) {
+        Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+          b.classList.toggle('on', b.getAttribute('data-tab') === name);
+        });
+        Array.prototype.forEach.call(document.querySelectorAll('.panel'), function (p) {
+          p.classList.toggle('on', p.id === 'panel-' + name);
+        });
+        if (name === 'video') refreshVideoPanel();
+      }
+      Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {
+        b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
+      });
+
+      /* ============ 単体HTMLとして保存 ============ */
+      $('saveHtmlBtn').addEventListener('click', function () {
+        var html = '<!doctype html>\n' + document.documentElement.outerHTML;
+        var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = '小説用速読リーダー.html';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+      });
+
+      /* ============ 動画出力：描画 ============ */
+      var SIZES = {
+        '16:9': { v720: [1280, 720], v1080: [1920, 1080], g480: [480, 270], g640: [640, 360] },
+        '9:16': { v720: [720, 1280], v1080: [1080, 1920], g480: [270, 480], g640: [360, 640] },
+        '1:1': { v720: [720, 720], v1080: [1080, 1080], g480: [480, 480], g640: [640, 640] },
+        '4:3': { v720: [960, 720], v1080: [1440, 1080], g480: [480, 360], g640: [640, 480] }
+      };
+      function hexToRgb(hex) {
+        var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+        if (!m) return { r: 0, g: 0, b: 0 };
+        var n = parseInt(m[1], 16);
+        return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+      }
+      function drawFrame(ctx, W, H, ph, progress01, showTitle, showProgress, title) {
+        ctx.fillStyle = settings.bg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.textBaseline = 'middle';
+        if (showTitle && title) {
+          ctx.fillStyle = settings.fg;
+          ctx.globalAlpha = 0.85;
+          ctx.font = '600 ' + Math.round(H * 0.042) + 'px ' + (FONTS[settings.font] || FONTS.mincho);
+          ctx.textAlign = 'center';
+          ctx.fillText(title, W / 2, H * 0.085, W * 0.9);
+          ctx.globalAlpha = 1;
+        }
+        if (ph) {
+          var fs = H * 0.105 * (settings.size / 42);
+          var fontStr = settings.weight + ' ' + fs + 'px ' + (FONTS[settings.font] || FONTS.mincho);
+          ctx.font = fontStr;
+          var pi = pivotIndex(ph.t);
+          var pre = ph.t.slice(0, pi), piv = ph.t.charAt(pi), post = ph.t.slice(pi + 1);
+          var wPre = ctx.measureText(pre).width, wPiv = ctx.measureText(piv).width, wPost = ctx.measureText(post).width;
+          var total = wPre + wPiv + wPost;
+          if (total > W * 0.92) {
+            fs = fs * (W * 0.92 / total);
+            ctx.font = settings.weight + ' ' + fs + 'px ' + (FONTS[settings.font] || FONTS.mincho);
+            wPre = ctx.measureText(pre).width; wPiv = ctx.measureText(piv).width; wPost = ctx.measureText(post).width;
+          }
+          var pivotX = W * 0.44, cy = H * 0.52;
+          // ガイドドット
+          ctx.fillStyle = settings.focus;
+          ctx.beginPath();
+          ctx.arc(pivotX + wPiv / 2, cy - fs * 0.85, Math.max(3, fs * 0.07), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.textAlign = 'right'; ctx.fillStyle = settings.fg;
+          ctx.fillText(pre, pivotX, cy);
+          ctx.textAlign = 'left'; ctx.fillStyle = settings.focus;
+          ctx.fillText(piv, pivotX, cy);
+          ctx.fillStyle = settings.fg;
+          ctx.fillText(post, pivotX + wPiv, cy);
+        }
+        if (showProgress) {
+          var bh = Math.max(4, H * 0.009), by = H - bh - H * 0.03;
+          var fg = hexToRgb(settings.fg);
+          ctx.fillStyle = 'rgba(' + fg.r + ',' + fg.g + ',' + fg.b + ',0.25)';
+          ctx.fillRect(W * 0.06, by, W * 0.88, bh);
+          ctx.fillStyle = settings.focus;
+          ctx.fillRect(W * 0.06, by, W * 0.88 * Math.min(1, Math.max(0, progress01)), bh);
+        }
+      }
+      function buildSchedule(startIdx, endIdx, cpm) {
+        var items = [];
+        var t = 400; // 冒頭の静止
+        for (var i = startIdx; i <= endIdx; i++) {
+          var nextIsPara = i + 1 <= endIdx && phrases[i + 1] && phrases[i + 1].para;
+          var d = phraseDur(phrases[i], cpm, nextIsPara);
+          items.push({ idx: i, start: t, dur: d });
+          t += d;
+        }
+        return { items: items, total: t + 600 }; // 末尾の静止
+      }
+      function phraseAtTime(sched, t) {
+        var items = sched.items;
+        if (!items.length) return null;
+        if (t < items[0].start) return items[0];
+        for (var i = 0; i < items.length; i++) {
+          if (t < items[i].start + items[i].dur) return items[i];
+        }
+        return items[items.length - 1];
+      }
+
+      /* ============ 動画出力：範囲UI ============ */
+      var rangeStart = 1, rangeEnd = 1;
+      function phrasePreviewText(i) {
+        var ph = phrases[i];
+        return ph ? ph.t : '';
+      }
+      function updatePreviews() {
+        var sp = $('startPreview'), ep = $('endPreview');
+        sp.innerHTML = ''; ep.innerHTML = '';
+        var n1 = document.createElement('span'); n1.className = 'n'; n1.textContent = rangeStart;
+        var n2 = document.createElement('span'); n2.className = 'n'; n2.textContent = rangeEnd;
+        sp.appendChild(n1); sp.appendChild(document.createTextNode(phrasePreviewText(rangeStart - 1) || '（文節なし）'));
+        ep.appendChild(n2); ep.appendChild(document.createTextNode(phrasePreviewText(rangeEnd - 1) || '（文節なし）'));
+        $('startRange').value = rangeStart;
+        $('endRange').value = rangeEnd;
+        updateRangeInfo();
+      }
+      function updateRangeInfo() {
+        var el = $('rangeInfo');
+        if (!phrases.length) { el.textContent = ''; return; }
+        var sched = buildSchedule(rangeStart - 1, rangeEnd - 1, settings.cpm);
+        var sec = sched.total / 1000;
+        var fmt = $('fmtSel').value;
+        var extra = '';
+        if (fmt === 'gif') {
+          var frames = Math.ceil(sched.total / 100);
+          extra = 'GIFは10fps・約' + frames + 'フレームです。';
+          if (sec > 30) extra += ' 30秒を超えるGIFはファイルが非常に大きくなり、生成にも時間がかかります。短い範囲での書き出しをおすすめします。';
+        } else if (sec > 60) {
+          extra = '1分を超える書き出しは実時間ぶんかかります。';
+        }
+        el.textContent = '範囲：' + rangeStart + '〜' + rangeEnd + ' 文節（全' + phrases.length + '文節）／ 所要時間の目安：約' + sec.toFixed(1) + '秒（速さ ' + settings.cpm + '字/分）' + (extra ? ' ' + extra : '');
+      }
+      function setRangeStart(v, fromSlider) {
+        v = Math.max(1, Math.min(phrases.length || 1, v));
+        rangeStart = v;
+        if (rangeStart > rangeEnd) rangeEnd = rangeStart;
+        updatePreviews();
+      }
+      function setRangeEnd(v) {
+        v = Math.max(1, Math.min(phrases.length || 1, v));
+        rangeEnd = v;
+        if (rangeEnd < rangeStart) rangeStart = rangeEnd;
+        updatePreviews();
+      }
+      function resetRangeControls() {
+        var n = Math.max(1, phrases.length);
+        $('startRange').max = n; $('endRange').max = n;
+        $('startNum').max = n; $('endNum').max = n;
+        rangeStart = 1; rangeEnd = n;
+        updatePreviews();
+      }
+      $('startRange').addEventListener('input', function () { setRangeStart(parseInt(this.value, 10) || 1, true); });
+      $('endRange').addEventListener('input', function () { setRangeEnd(parseInt(this.value, 10) || 1); });
+      function wireNumEditor(previewId, editorId, numId, okId, cancelId, isStart) {
+        $(previewId).addEventListener('click', function () {
+          $(numId).value = isStart ? rangeStart : rangeEnd;
+          $(editorId).classList.add('open');
+          $(numId).focus(); $(numId).select();
+        });
+        $(okId).addEventListener('click', function () {
+          var v = parseInt($(numId).value, 10);
+          if (!isNaN(v)) { isStart ? setRangeStart(v) : setRangeEnd(v); }
+          $(editorId).classList.remove('open');
+        });
+        $(cancelId).addEventListener('click', function () { $(editorId).classList.remove('open'); });
+        $(numId).addEventListener('keydown', function (e) { if (e.key === 'Enter') $(okId).click(); });
+      }
+      wireNumEditor('startPreview', 'startEditor', 'startNum', 'startNumOk', 'startNumCancel', true);
+      wireNumEditor('endPreview', 'endEditor', 'endNum', 'endNumOk', 'endNumCancel', false);
+
+      /* ============ 動画出力：形式UI ============ */
+      function mimeSupported(mime) {
+        return typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(mime);
+      }
+      var mp4OK = mimeSupported('video/mp4;codecs=avc1.640028') || mimeSupported('video/mp4');
+      var webmOK = mimeSupported('video/webm;codecs=vp9') || mimeSupported('video/webm');
+      function refreshResOptions() {
+        var fmt = $('fmtSel').value;
+        var sel = $('resSel');
+        var cur = sel.value;
+        sel.innerHTML = '';
+        var opts = fmt === 'gif'
+          ? [['g480', '長辺 480px'], ['g640', '長辺 640px']]
+          : [['v720', '720p'], ['v1080', '1080p']];
+        opts.forEach(function (o) {
+          var op = document.createElement('option');
+          op.value = o[0]; op.textContent = o[1];
+          sel.appendChild(op);
+        });
+        sel.value = opts.some(function (o) { return o[0] === cur; }) ? cur : opts[0][0];
+        var note = '';
+        if (fmt === 'mp4' && !mp4OK) note = 'このブラウザはMP4録画に対応していないため、実際はWebMで書き出されます。';
+        else if (fmt === 'webm' && !webmOK) note = 'このブラウザはWebM録画に対応していないため、実際はMP4で書き出されます。';
+        else if (fmt === 'gif') note = 'GIFはループ再生で書き出されます（音声なし）。解像度はファイルサイズ抑制のため長辺480px／640pxに制限しています。';
+        $('fmtNote').textContent = note;
+        updateRangeInfo();
+      }
+      function refreshVideoPanel() {
+        if (!phrases.length) return;
+        if (parseInt($('startRange').max, 10) !== phrases.length) resetRangeControls();
+        else updatePreviews();
+        refreshResOptions();
+      }
+      $('fmtSel').addEventListener('change', refreshResOptions);
+      $('aspectSel').addEventListener('change', updateRangeInfo);
+
+      /* ============ GIFエンコーダ（内蔵・外部ライブラリ不使用） ============ */
+      function lzwEncode(indices, minCodeSize) {
+        var clearCode = 1 << minCodeSize, eofCode = clearCode + 1;
+        var nBits = minCodeSize + 1, maxcode = (1 << nBits) - 1;
+        var freeEnt = eofCode + 1;
+        var dict = new Map();
+        var bytes = [];
+        var accum = 0, accumBits = 0, clearFlg = false;
+        function output(code) {
+          accum |= code << accumBits; accumBits += nBits;
+          while (accumBits >= 8) { bytes.push(accum & 0xff); accum >>= 8; accumBits -= 8; }
+          if (clearFlg) { nBits = minCodeSize + 1; maxcode = (1 << nBits) - 1; }
+          else if (freeEnt > maxcode) { nBits++; maxcode = nBits >= 12 ? 4096 : (1 << nBits) - 1; }
+          clearFlg = false;
+        }
+        output(clearCode);
+        var ent = indices[0];
+        for (var i = 1; i < indices.length; i++) {
+          var c = indices[i], key = (ent << 8) | c;
+          if (dict.has(key)) { ent = dict.get(key); continue; }
+          output(ent);
+          ent = c;
+          if (freeEnt < 4096) { dict.set(key, freeEnt++); }
+          else { dict.clear(); freeEnt = eofCode + 1; clearFlg = true; output(clearCode); }
+        }
+        output(ent); output(eofCode);
+        if (accumBits > 0) bytes.push(accum & 0xff);
+        return bytes;
+      }
+      var FIXED_LEVELS = [0, 51, 102, 153, 204, 255];
+      function fixedPaletteBytes() {
+        var out = [];
+        var i, r, g, b;
+        for (r = 0; r < 6; r++) for (g = 0; g < 6; g++) for (b = 0; b < 6; b++) out.push(FIXED_LEVELS[r], FIXED_LEVELS[g], FIXED_LEVELS[b]);
+        for (i = 0; i < 40; i++) { var v = Math.round(i * 255 / 39); out.push(v, v, v); }
+        return out;
+      }
+      function fixedIndex(r, g, b) {
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+        if (mx - mn < 14) return 216 + Math.min(39, Math.round(((r + g + b) / 3) / 255 * 39));
+        function q(v) { return Math.min(5, Math.round(v / 51)); }
+        return q(r) * 36 + q(g) * 6 + q(b);
+      }
+      function encodeGIFFrame(imgData, W, H) {
+        // フレーム固有の色が256色以内ならローカルパレットで正確に、超えたら固定パレットにフォールバック
+        var data = imgData.data;
+        var colorMap = new Map();
+        var i, r, g, b, key;
+        for (i = 0; i < data.length; i += 4) {
+          key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+          if (!colorMap.has(key)) {
+            if (colorMap.size >= 256) break;
+            colorMap.set(key, colorMap.size);
+          }
+        }
+        var indices = new Uint8Array(W * H);
+        var paletteBytes, bits;
+        if (colorMap.size < 256) {
+          paletteBytes = [];
+          colorMap.forEach(function (idx, k) {
+            paletteBytes[idx * 3] = (k >> 16) & 255;
+            paletteBytes[idx * 3 + 1] = (k >> 8) & 255;
+            paletteBytes[idx * 3 + 2] = k & 255;
+          });
+          var palSize = 2;
+          while (palSize < colorMap.size) palSize *= 2;
+          bits = Math.max(2, Math.round(Math.log2(palSize)));
+          var total = Math.pow(2, bits) * 3;
+          while (paletteBytes.length < total) paletteBytes.push(0);
+          for (i = 0; i < data.length; i += 4) {
+            key = (data[i] << 16) | (data[i + 1] << 8) | data[i + 2];
+            indices[i / 4] = colorMap.get(key);
+          }
+          return { indices: indices, palette: paletteBytes, paletteBits: bits, local: true };
+        }
+        for (i = 0; i < data.length; i += 4) indices[i / 4] = fixedIndex(data[i], data[i + 1], data[i + 2]);
+        return { indices: indices, palette: fixedPaletteBytes(), paletteBits: 8, local: false };
+      }
+      function u16le(v) { return [v & 0xff, (v >> 8) & 0xff]; }
+      function buildGIF(W, H, frames, loop) {
+        // frames: [{indices, palette, paletteBits, local, delayCs}]
+        var out = [];
+        function pushAll(arr) { for (var i = 0; i < arr.length; i++) out.push(arr[i]); }
+        function pushStr(s) { for (var i = 0; i < s.length; i++) out.push(s.charCodeAt(i)); }
+        pushStr('GIF89a');
+        pushAll(u16le(W)); pushAll(u16le(H));
+        out.push(0x70, 0, 0); // グローバルカラーテーブルなし
+        // NETSCAPE2.0 ループ拡張
+        out.push(0x21, 0xff, 11);
+        pushStr('NETSCAPE2.0');
+        out.push(3, 1); pushAll(u16le(loop)); out.push(0);
+        frames.forEach(function (fr) {
+          out.push(0x21, 0xf9, 4, 0);
+          pushAll(u16le(fr.delayCs));
+          out.push(0, 0);
+          out.push(0x2c);
+          pushAll(u16le(0)); pushAll(u16le(0)); pushAll(u16le(W)); pushAll(u16le(H));
+          out.push(0x80 | (fr.paletteBits - 1)); // ローカルカラーテーブルあり
+          pushAll(fr.palette);
+          var minCode = Math.max(2, fr.paletteBits);
+          out.push(minCode);
+          var comp = lzwEncode(fr.indices, minCode);
+          for (var i = 0; i < comp.length; i += 255) {
+            var chunk = comp.slice(i, i + 255);
+            out.push(chunk.length);
+            pushAll(chunk);
+          }
+          out.push(0);
+        });
+        out.push(0x3b);
+        return new Blob([new Uint8Array(out)], { type: 'image/gif' });
+      }
+
+      /* ============ 書き出し実行 ============ */
+      var exporting = false;
+      var exportAbort = false;
+      function safeName(s) { return (s || 'video').replace(/[\\\/:*?"<>|]/g, '_').slice(0, 40); }
+      function finishExport(blob, filename, extraMsg) {
+        var a = $('exportLink');
+        a.href = URL.createObjectURL(blob);
+        a.download = filename;
+        a.textContent = 'ダウンロード：' + filename + '（' + (blob.size / 1024).toFixed(0) + ' KB）';
+        a.classList.remove('hidden');
+        $('exportStatus').textContent = '書き出しが完了しました。' + (extraMsg || '');
+      }
+      function endExportUI() {
+        exporting = false;
+        $('exportBtn').disabled = false;
+        $('exportCancel').classList.add('hidden');
+      }
+      $('exportCancel').addEventListener('click', function () { exportAbort = true; });
+
+      $('exportBtn').addEventListener('click', function () {
+        if (exporting || !phrases.length) return;
+        var fmt = $('fmtSel').value;
+        var aspect = $('aspectSel').value;
+        var resKey = $('resSel').value;
+        var size = SIZES[aspect][resKey] || [640, 360];
+        var W = size[0], H = size[1];
+        var showTitle = $('optTitle').checked;
+        var showProgress = $('optProgress').checked;
+        var title = currentBook() ? currentBook().title : '';
+        var sched = buildSchedule(rangeStart - 1, rangeEnd - 1, settings.cpm);
+        var canvas = $('exportCanvas');
+        canvas.width = W; canvas.height = H;
+        canvas.style.display = 'block';
+        var ctx = canvas.getContext('2d');
+        $('exportLink').classList.add('hidden');
+        exporting = true; exportAbort = false;
+        $('exportBtn').disabled = true;
+        $('exportCancel').classList.remove('hidden');
+
+        if (fmt === 'gif') {
+          exportGIF(ctx, W, H, sched, showTitle, showProgress, title);
+        } else {
+          exportVideo(canvas, ctx, W, H, sched, fmt, showTitle, showProgress, title);
+        }
+      });
+
+      function exportVideo(canvas, ctx, W, H, sched, wantFmt, showTitle, showProgress, title) {
+        var mime = null, ext = 'webm', usedFmt = 'WebM';
+        var mp4Candidates = ['video/mp4;codecs=avc1.640028', 'video/mp4'];
+        var webmCandidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+        var order = wantFmt === 'mp4' ? [mp4Candidates, webmCandidates] : [webmCandidates, mp4Candidates];
+        for (var g = 0; g < order.length && !mime; g++) {
+          for (var i = 0; i < order[g].length; i++) {
+            if (mimeSupported(order[g][i])) {
+              mime = order[g][i];
+              ext = order[g][0].indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+              usedFmt = ext === 'mp4' ? 'MP4' : 'WebM';
+              break;
+            }
+          }
+        }
+        if (!mime) {
+          $('exportStatus').textContent = 'このブラウザは動画録画（MediaRecorder）に対応していません。アニメGIF形式をお試しください。';
+          endExportUI();
+          return;
+        }
+        var stream = canvas.captureStream(30);
+        var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 4000000 });
+        var chunks = [];
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+        var stopped = false;
+        rec.onstop = function () {
+          if (stopped) return; stopped = true;
+          var blob = new Blob(chunks, { type: mime.split(';')[0] });
+          finishExport(blob, safeName(title) + '.' + ext, exportAbort ? '（途中で中止した時点までの内容です）' : '');
+          endExportUI();
+        };
+        drawFrame(ctx, W, H, phrases[sched.items[0].idx], 0, showTitle, showProgress, title);
+        rec.start(200);
+        var t0 = performance.now();
+        $('exportStatus').textContent = usedFmt + 'で書き出し中… 0.0 / ' + (sched.total / 1000).toFixed(1) + ' 秒';
+        function tick() {
+          if (exportAbort) { rec.stop(); return; }
+          var t = performance.now() - t0;
+          var item = phraseAtTime(sched, t);
+          if (item) drawFrame(ctx, W, H, phrases[item.idx], t / sched.total, showTitle, showProgress, title);
+          $('exportStatus').textContent = usedFmt + 'で書き出し中… ' + Math.min(t, sched.total).toFixed(0) / 1000 + ' / ' + (sched.total / 1000).toFixed(1) + ' 秒';
+          if (t >= sched.total) { rec.stop(); return; }
+          requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      function exportGIF(ctx, W, H, sched, showTitle, showProgress, title) {
+        var fpsMs = 100;
+        var frameCount = Math.max(1, Math.ceil(sched.total / fpsMs));
+        var frames = [];
+        var i = 0;
+        $('exportStatus').textContent = 'GIFを生成中… 0 / ' + frameCount + ' フレーム';
+        function stepFrames() {
+          if (exportAbort) {
+            $('exportStatus').textContent = 'GIFの生成を中止しました。';
+            endExportUI();
+            return;
+          }
+          var t = i * fpsMs;
+          var item = phraseAtTime(sched, t);
+          if (item) {
+            drawFrame(ctx, W, H, phrases[item.idx], Math.min(1, t / sched.total), showTitle, showProgress, title);
+            var img = ctx.getImageData(0, 0, W, H);
+            var enc = encodeGIFFrame(img, W, H);
+            enc.delayCs = fpsMs / 10;
+            frames.push(enc);
+          }
+          i++;
+          if (i % 4 === 0 || i >= frameCount) {
+            $('exportStatus').textContent = 'GIFを生成中… ' + Math.min(i, frameCount) + ' / ' + frameCount + ' フレーム';
+          }
+          if (i < frameCount) {
+            setTimeout(stepFrames, 0);
+          } else {
+            var blob = buildGIF(W, H, frames, 0);
+            finishExport(blob, safeName(title) + '.gif');
+            endExportUI();
+          }
+        }
+        stepFrames();
+      }
+
+      /* ============ 初期化 ============ */
+      applySettings();
+      loadBook(currentId);
+      refreshResOptions();
+    </script>
+  </body>
+</html>
